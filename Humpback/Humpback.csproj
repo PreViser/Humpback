@@ -274,4 +274,18 @@
     </PropertyGroup>
     <Error Condition="!Exists('..\packages\Microsoft.Data.SqlClient.SNI.5.2.0\build\net462\Microsoft.Data.SqlClient.SNI.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\Microsoft.Data.SqlClient.SNI.5.2.0\build\net462\Microsoft.Data.SqlClient.SNI.targets'))" />
   </Target>
+  <!--
+    Microsoft.Data.SqlClient needs its native SNI DLL (Microsoft.Data.SqlClient.SNI.x86/x64/arm64.dll) next to Hump.exe.
+    The package's .targets import above is evaluated before NuGet restore runs, so a build that restores in the same
+    pass (clean checkout, build server, msbuild -t:Restore;Build) skips it and silently ships Hump.exe without the
+    native DLLs ("Unable to load DLL 'Microsoft.Data.SqlClient.SNI.x86.dll'"). Items inside a target are evaluated
+    when it runs, after restore, so this copy always works. Keep the version in step with packages.config.
+  -->
+  <Target Name="EnsureSqlClientSNIFiles" AfterTargets="Build">
+    <ItemGroup>
+      <_HumpSNIFiles Include="..\packages\Microsoft.Data.SqlClient.SNI.5.2.0\build\net462\Microsoft.Data.SqlClient.SNI.*.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_HumpSNIFiles)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+    <Error Condition="!Exists('$(OutDir)Microsoft.Data.SqlClient.SNI.x86.dll') Or !Exists('$(OutDir)Microsoft.Data.SqlClient.SNI.x64.dll')" Text="Microsoft.Data.SqlClient.SNI.x86.dll / x64.dll are missing from $(OutDir). Hump.exe cannot connect to SQL Server without them. If Microsoft.Data.SqlClient.SNI was updated, update the version in the EnsureSqlClientSNIFiles target of Humpback.csproj." />
+  </Target>
 </Project>
